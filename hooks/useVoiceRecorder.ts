@@ -20,6 +20,11 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // 手动设置为 idle 状态（用于处理完成后重置）
+  const setIdle = useCallback(() => {
+    setState("idle");
+  }, []);
+
   // 开始录音
   const startRecording = useCallback(async () => {
     try {
@@ -63,8 +68,8 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
         // 停止所有音频轨道
         stream.getTracks().forEach((track) => track.stop());
 
+        // 调用完成回调（状态保持 processing，由回调处理完成后重置）
         options.onRecordingComplete?.(audioBlob);
-        setState("idle");
       };
 
       // 开始录音
@@ -129,6 +134,7 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
     startRecording,
     stopRecording,
     cancelRecording,
+    setIdle,
   };
 }
 

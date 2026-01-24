@@ -4,11 +4,14 @@ import { useState } from "react";
 import { JustSayButton } from "@/components/JustSayButton";
 import { ResultDisplay } from "@/components/ResultDisplay";
 import { HistoryPanel } from "@/components/HistoryPanel";
+import { PasswordGate } from "@/components/PasswordGate";
+import { useToast } from "@/components/Toast";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { useHistory } from "@/hooks/useHistory";
 
-export default function Home() {
+function AppContent() {
   const [resultText, setResultText] = useState("");
+  const { showToast } = useToast();
 
   const {
     state,
@@ -19,13 +22,16 @@ export default function Home() {
     startRecording,
     stopRecording,
     cancelRecording,
+    setIdle,
   } = useVoiceRecorder({
     onRecordingComplete: async (audioBlob) => {
       await processAudio(audioBlob);
+      setIdle(); // 处理完成后重置状态
     },
     onError: (error) => {
       console.error("[Home] Recording error:", error);
-      alert("录音失败: " + error.message);
+      showToast("录音失败: " + error.message, "error");
+      setIdle(); // 出错时也重置状态
     },
   });
 
@@ -53,12 +59,13 @@ export default function Home() {
       if (data.success && data.refinedText) {
         setResultText(data.refinedText);
         addHistory(data.refinedText);
+        showToast("处理完成", "success");
       } else {
         throw new Error("未获取到结果");
       }
     } catch (error) {
       console.error("[Home] API error:", error);
-      alert("处理失败: " + (error instanceof Error ? error.message : "未知错误"));
+      showToast("处理失败: " + (error instanceof Error ? error.message : "未知错误"), "error");
       setResultText("");
     }
   };
@@ -76,7 +83,9 @@ export default function Home() {
   const handleCopy = async () => {
     const success = await copyToClipboard(resultText);
     if (!success) {
-      alert("复制失败，请手动复制");
+      showToast("复制失败，请手动复制", "error");
+    } else {
+      showToast("已复制到剪贴板", "success");
     }
     return success;
   };
@@ -108,6 +117,7 @@ export default function Home() {
           isProcessing={isProcessing}
           duration={formattedDuration}
           onClick={handleButtonClick}
+          onCancel={isRecording ? cancelRecording : undefined}
         />
       </div>
 
@@ -135,3 +145,8 @@ export default function Home() {
 
 // Import motion for the header animation
 import { motion } from "framer-motion";
+
+// Main page with password protection
+export default function Home() {
+  return <PasswordGate><AppContent /></PasswordGate>;
+}
